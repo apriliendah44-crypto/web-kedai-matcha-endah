@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kedai Matcha</title>
+  <style>
+    body { background: #cfe3b8; font-family: Arial, sans-serif; margin: 0; padding: 15px; color: #222; }
+    .box { background: white; max-width: 500px; margin: 10px auto; padding: 18px; border-radius: 10px; }
+    nav { max-width: 500px; margin: auto; display: flex; gap: 8px; }
+    nav button { flex: 1; padding: 10px; border: 0; border-radius: 8px; background: white; cursor: pointer; font-size: 15px; }
+    nav button.aktif { background: #4a7c3a; color: white; }
+    input, select { width: 100%; padding: 8px; margin: 4px 0 12px; box-sizing: border-box; font-size: 16px; }
+    .btn { background: #4a7c3a; color: white; border: 0; padding: 10px; width: 100%; border-radius: 6px; font-size: 16px; cursor: pointer; margin-top: 8px; }
+    .btn2 { background: #888; }
+    .baris { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #eee; }
+    .kecil { padding: 4px 10px; border: 0; background: #cfe3b8; border-radius: 4px; cursor: pointer; font-size: 16px; }
+    pre { white-space: pre-wrap; background: #f3f9ec; padding: 10px; border-radius: 6px; }
+    .halaman { display: none; }
+  </style>
+</head>
+<body>
+
+  <!-- MENU NAVIGASI -->
+  <nav>
+    <button id="nav-beranda" onclick="buka('beranda')">Beranda</button>
+    <button id="nav-kasir" onclick="buka('kasir')">Kasir</button>
+    <button id="nav-riwayat" onclick="buka('riwayat')">Riwayat</button>
+  </nav>
+
+  <!-- HALAMAN BERANDA -->
+  <div class="box halaman" id="beranda">
+    <h2>🍵 Kedai Matcha</h2>
+    <p>Jumlah transaksi: <b id="b-jumlah">0</b></p>
+    <p>Total pendapatan: <b id="b-total">Rp 0</b></p>
+    <hr>
+    <b>Aturan diskon</b>
+    <p>Belanja minimal Rp 50.000: diskon 10%<br>
+       Belanja minimal Rp 100.000: diskon 15%<br>
+       Member: tambahan diskon 5%</p>
+    <button class="btn" onclick="buka('kasir')">Mulai Transaksi</button>
+  </div>
+
+  <!-- HALAMAN KASIR -->
+  <div class="halaman" id="kasir">
+    <div class="box">
+      <h3>Data Pelanggan</h3>
+      Nama pelanggan
+      <input id="nama">
+      Status member
+      <select id="member">
+        <option>Member</option>
+        <option>Bukan Member</option>
+      </select>
+    </div>
+
+    <div class="box">
+      <h3>Daftar Menu</h3>
+      <div id="daftar-menu"></div>
+    </div>
+
+    <div class="box">
+      <h3>Keranjang</h3>
+      <div id="keranjang"></div>
+      <button class="btn" onclick="bayar()">Bayar</button>
+      <button class="btn btn2" onclick="kosongkan()">Kosongkan Keranjang</button>
+      <pre id="struk" style="display:none"></pre>
+    </div>
+  </div>
+
+  <!-- HALAMAN RIWAYAT -->
+  <div class="box halaman" id="riwayat">
+    <h2>Riwayat Transaksi</h2>
+    <div id="isi-riwayat"></div>
+    <button class="btn btn2" onclick="hapusRiwayat()">Hapus Semua Riwayat</button>
+  </div>
+
+  <script>
+    // ===== DATA =====
+    // Tambah atau ubah menu di sini
+    var menu = [
+      { nama: "Matcha Latte", harga: 25000 },
+      { nama: "Iced Matcha", harga: 22000 },
+      { nama: "Strawberry Matcha", harga: 30000 },
+      { nama: "Matcha Espresso", harga: 27000 },
+      { nama: "Oat Matcha", harga: 30000 },
+      { nama: "Matcha Cheesecake", harga: 30000 },
+      { nama: "Mochi Matcha", harga: 15000 }
+    ];
+
+    var keranjang = {};   // contoh: { "Es Teh": 2 }
+    var riwayat = [];
+
+    // Ambil riwayat yang tersimpan (kalau ada)
+    try { riwayat = JSON.parse(localStorage.getItem("riwayat")) || []; } catch (e) {}
+
+    // ===== FUNGSI BANTU =====
+    function rupiah(angka) {
+      return "Rp " + Math.round(angka).toLocaleString("id-ID");
+    }
+
+    function ambil(id) {
+      return document.getElementById(id);
+    }
+
+    // ===== NAVIGASI =====
+    function buka(halaman) {
+      var semua = ["beranda", "kasir", "riwayat"];
+      for (var i = 0; i < semua.length; i++) {
+        ambil(semua[i]).style.display = "none";
+        ambil("nav-" + semua[i]).className = "";
+      }
+      ambil(halaman).style.display = "block";
+      ambil("nav-" + halaman).className = "aktif";
+      if (halaman == "beranda") tampilBeranda();
+      if (halaman == "riwayat") tampilRiwayat();
+    }
+
+    // ===== BERANDA =====
+    function tampilBeranda() {
+      var total = 0;
+      for (var i = 0; i < riwayat.length; i++) total += riwayat[i].bayar;
+      ambil("b-jumlah").textContent = riwayat.length;
+      ambil("b-total").textContent = rupiah(total);
+    }
+
+    // ===== KASIR =====
+    function tampilMenu() {
+      var html = "";
+      for (var i = 0; i < menu.length; i++) {
+        html += '<div class="baris"><span>' + menu[i].nama + '<br><small>' + rupiah(menu[i].harga) + '</small></span>' +
+                '<button class="kecil" onclick="tambah(' + i + ')">+ Tambah</button></div>';
+      }
+      ambil("daftar-menu").innerHTML = html;
+    }
+
+    function tambah(i) {
+      var nama = menu[i].nama;
+      keranjang[nama] = (keranjang[nama] || 0) + 1;
+      tampilKeranjang();
+    }
+
+    function kurang(nama) {
+      keranjang[nama] = keranjang[nama] - 1;
+      if (keranjang[nama] <= 0) delete keranjang[nama];
+      tampilKeranjang();
+    }
+
+    function cariHarga(nama) {
+      for (var i = 0; i < menu.length; i++) {
+        if (menu[i].nama == nama) return menu[i].harga;
+      }
+    }
+
+    function hitungTotal() {
+      var total = 0;
+      for (var nama in keranjang) total += cariHarga(nama) * keranjang[nama];
+      return total;
+    }
+
+    function tampilKeranjang() {
+      var html = "";
+      for (var nama in keranjang) {
+        html += '<div class="baris"><span>' + nama + ' x' + keranjang[nama] + '</span>' +
+                '<span>' + rupiah(cariHarga(nama) * keranjang[nama]) +
+                ' <button class="kecil" onclick="kurang(\'' + nama + '\')">-</button></span></div>';
+      }
+      if (html == "") html = "<p>Keranjang masih kosong.</p>";
+      html += '<p><b>Subtotal: ' + rupiah(hitungTotal()) + '</b></p>';
+      ambil("keranjang").innerHTML = html;
+    }
+
+    function kosongkan() {
+      keranjang = {};
+      ambil("struk").style.display = "none";
+      tampilKeranjang();
+    }
+
+    function bayar() {
+      var nama = ambil("nama").value.trim();
+      var member = ambil("member").value;
+      var total = hitungTotal();
+
+      if (nama == "") { alert("Nama pelanggan belum diisi!"); return; }
+      if (total <= 0) { alert("Keranjang masih kosong!"); return; }
+
+      var diskonBelanja = 0;
+      if (total >= 100000) diskonBelanja = 15;
+      else if (total >= 50000) diskonBelanja = 10;
+
+      var diskonMember = (member == "Member") ? 5 : 0;
+      var totalDiskon = diskonBelanja + diskonMember;
+      var nominal = total * totalDiskon / 100;
+      var bayar = total - nominal;
+
+      // Susun teks struk
+      var teks = "===== KEDAI MATCHA =====\n" +
+                 "Pelanggan : " + nama + " (" + member + ")\n" +
+                 "-------------------------\n";
+      for (var item in keranjang) {
+        teks += item + " x" + keranjang[item] + " = " + rupiah(cariHarga(item) * keranjang[item]) + "\n";
+      }
+      teks += "-------------------------\n" +
+              "Total Belanja : " + rupiah(total) + "\n" +
+              "Diskon Belanja: " + diskonBelanja + "%\n" +
+              "Diskon Member : " + diskonMember + "%\n" +
+              "Potongan      : " + rupiah(nominal) + "\n" +
+              "TOTAL BAYAR   : " + rupiah(bayar);
+
+      ambil("struk").textContent = teks;
+      ambil("struk").style.display = "block";
+
+      // Simpan ke riwayat
+      riwayat.push({ nama: nama, bayar: bayar, waktu: new Date().toLocaleString("id-ID") });
+      try { localStorage.setItem("riwayat", JSON.stringify(riwayat)); } catch (e) {}
+
+      keranjang = {};
+      tampilKeranjang();
+    }
+
+    // ===== RIWAYAT =====
+    function tampilRiwayat() {
+      var html = "";
+      for (var i = riwayat.length - 1; i >= 0; i--) {
+        html += '<div class="baris"><span>' + riwayat[i].nama + '<br><small>' + riwayat[i].waktu + '</small></span>' +
+                '<b>' + rupiah(riwayat[i].bayar) + '</b></div>';
+      }
+      if (html == "") html = "<p>Belum ada transaksi.</p>";
+      ambil("isi-riwayat").innerHTML = html;
+    }
+
+    function hapusRiwayat() {
+      if (confirm("Hapus semua riwayat?")) {
+        riwayat = [];
+        try { localStorage.removeItem("riwayat"); } catch (e) {}
+        tampilRiwayat();
+      }
+    }
+
+    // ===== MULAI =====
+    tampilMenu();
+    tampilKeranjang();
+    buka("beranda");
+  </script>
+</body>
+</html>
